@@ -46,6 +46,7 @@
     let T = TIERS[0];
     for (const t of TIERS) if (n >= t[0]) T = t;
     const P = { n, R: T[1], K: T[2], C: T[3], A: T[4], L: T[5], carts: T[6].slice(), wave: T[7], cluster: T[8], rock: T[9], granite: T[10], geode: T[11] };
+    P.V = 2;                       // Dämmerlicht: so viele Reihen unter dem Laternenschein sind schon zu erkennen
     P.rockFrom = n < 4 ? 5 : 3;
     P.chests = n < 3 ? [] : (P.R >= 29 ? [0.3, 0.72] : [0.55]);
     // Farben kommen nach und nach in die Tiefe hinzu
@@ -165,7 +166,7 @@
   function newState(level) {
     const P = level.P;
     const s = {
-      R: P.R, L: P.L, C: P.C, A: P.A, K: P.K,
+      R: P.R, L: P.L, C: P.C, A: P.A, K: P.K, V: P.V || 0,
       cols: level.cols.map(c => c.slice()),
       ids: null,
       carts: [], cartRows: P.cartRows.slice(), unlocked: 0,
@@ -181,7 +182,7 @@
   }
   function cloneState(s) {
     return {
-      R: s.R, L: s.L, C: s.C, A: s.A, K: s.K,
+      R: s.R, L: s.L, C: s.C, A: s.A, K: s.K, V: s.V,
       cols: s.cols.map(c => c.slice()),
       ids: s.ids ? s.ids.map(c => c.slice()) : null, nextId: s.nextId,
       carts: s.carts.map(k => ({ c: k.c, n: k.n, j: k.j })), cartRows: s.cartRows, unlocked: s.unlocked,
@@ -209,6 +210,9 @@
     return false;
   }
   const isLit = (s, row) => row < s.top + s.L;
+  /* bis zu dieser Reihe ist etwas zu erkennen: Laternenschein, Dämmerlicht und Katzenauge */
+  const visTo = s => Math.max(s.reveal, s.top + s.L + (s.V || 0));
+  const EYE = 6;
 
   /* Nach jedem Zug: loser Fels über der obersten Ader zerfällt, Loren werden freigeschaltet,
      Loren ohne Nachschub fahren mit Restladung ab. */
@@ -425,7 +429,7 @@
     s.abl.length = 0; return true;
   }
   function useJoker(s) { if (s.carts.some(k => k.j)) return false; s.carts.push({ c: -1, n: 0, j: 1 }); return true; }
-  function useEye(s) { const to = s.top + s.L + 6; if (s.reveal >= to) return false; s.reveal = to; return true; }
+  function useEye(s) { const to = s.top + s.L + (s.V || 0) + EYE; if (s.reveal >= to) return false; s.reveal = to; return true; }
 
   /* ---------- Simulierte Spieler ---------- */
   function litCount(s, c) {
@@ -509,7 +513,7 @@
 
   return {
     W, ROCK, GRANITE, GEODE, CHEST, isGem, isRock, isGeode, isChest, rng,
-    levelParams, band, findSeed, generate, newState, withIds, cloneState, rowOf, idxOf, typeAt, isLit,
+    levelParams, band, findSeed, generate, newState, withIds, cloneState, rowOf, idxOf, typeAt, isLit, visTo, EYE,
     veinAt, veins, canPlace, mine, ablMove, crack, openChest, validMoves, hasFree, isWon, gemsLeft,
     useDynamite, useJoker, useEye, pickEmpty, normalize, newEv, computeTop,
     playBot, solve, rate, autoFree, applyMove

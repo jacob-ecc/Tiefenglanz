@@ -1,5 +1,5 @@
 /* Tiefenglanz – macht das Spiel offline spielbar. Zeigt sofort die gespeicherte Fassung und holt im Hintergrund die neueste. */
-const CACHE = 'tiefenglanz-v3';
+const CACHE = 'tiefenglanz-v4';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/config.js', 'js/core.js', 'js/levels.js', 'js/gfx.js', 'js/audio.js', 'js/game.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

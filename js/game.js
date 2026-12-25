@@ -13,7 +13,7 @@
   const BAR = ['undo', 'eye', 'dyn', 'cart'];
   const TOOLINFO = {
     undo: 'Mae wischt deinen letzten Zug weg. Alles liegt wieder so wie davor.',
-    eye: 'Zeigt dir, was in den nächsten sechs Reihen unter dem Laternenschein im Dunkeln liegt.',
+    eye: 'Hellt sechs weitere Reihen auf, die unter dem Dämmerlicht noch im Dunkeln liegen. Sie bleiben sichtbar, während du tiefer gräbst.',
     dyn: 'Sprengt alle Steine von der Ablage. Sie sind dann weg, und die Ablage ist wieder frei.',
     cart: 'Stellt eine goldene Lore extra dazu. Ist sie voll, fährt sie ab und kommt nicht wieder.'
   };
@@ -141,7 +141,7 @@
     const i = C.idxOf(S, x, row); const col = S.cols[x];
     if (i < 0 || i >= col.length) return;
     const t = col[i];
-    if (!C.isLit(S, row)) { SND.tok(); return; }
+    if (!C.isLit(S, row)) { SND.tok(); if (row < C.visTo(S)) tipOnce('dim', 'Das liegt noch im <b>Dämmerlicht</b>. Abbauen kannst du nur, was die Laterne hell beleuchtet. Aber du siehst schon, was als Nächstes kommt.'); return; }
     if (C.isGem(t)) return doMine(x, i);
     if (C.isGeode(t)) {
       const c = cells.get(S.ids[x][i]); C.crack(S, x, i); syncCells(0);
@@ -278,7 +278,7 @@
     } else if (id === 'eye') {
       if (!C.useEye(S)) { SND.nope(); floatText('SCHON HELL', AW / 2, yTools - 6, '#ff7a8a'); return false; }
       SND.eye(); SND.meow(false); act.eyeGlow = now; act.hop[1] = now; undoStack = [];
-      for (const c of cells.values()) if (c.tr >= S.top + S.L && c.tr < S.reveal) c.glintAt = now + (c.tr - S.top - S.L) * 90 + 150;
+      for (const c of cells.values()) if (c.tr >= S.top + S.L + S.V && c.tr < S.reveal) c.glintAt = now + (c.tr - S.top - S.L - S.V) * 90 + 150;
     } else if (id === 'dyn') {
       if (!S.abl.length) { SND.nope(); floatText('ABLAGE IST LEER', AW / 2, yTools - 6, '#ff7a8a'); return false; }
       vabl.forEach((e, i) => burst(ablX(i) + 8, yAbl + 10, gemCols(e.c).concat(['#ffd34d', '#ffffff']), 14, 90, 700));
@@ -298,7 +298,7 @@
   function toolBlock(id) {
     if (!(save.inv[id] > 0)) return 'Davon hast du gerade keins. Neue stecken in Truhen.';
     if (id === 'undo' && !undoStack.length) return 'Gerade gibt es keinen Zug zum Zurücknehmen.';
-    if (id === 'eye' && (S.reveal >= S.top + S.L + 6 || ![...cells.values()].some(c => c.tr >= S.top + S.L))) return 'Hier liegt nichts mehr im Dunkeln.';
+    if (id === 'eye' && (S.reveal >= S.top + S.L + S.V + C.EYE || ![...cells.values()].some(c => c.tr >= C.visTo(S)))) return 'Hier liegt nichts mehr im Dunkeln.';
     if (id === 'dyn' && !S.abl.length) return 'Die Ablage ist leer, es gibt nichts zu sprengen.';
     if (id === 'cart' && S.carts.some(k => k.j)) return 'Die Goldlore steht schon da.';
     return null;
@@ -375,7 +375,7 @@
 
     /* --- Gestein --- */
     g.save(); g.beginPath(); g.rect(OX - 1, yGrid, 114, yCarts + 4 - yGrid); g.clip();
-    const litTo = S.top + S.L;
+    const litTo = S.top + S.L, visTo = C.visTo(S);
     // Adern: leuchtende Stege zwischen gleichfarbigen Nachbarn
     for (let x = 0; x < C.W; x++) {
       const col = S.cols[x];
@@ -400,7 +400,7 @@
         g.drawImage(sprOf(c), X, Y - (pr ? 1 : 0));
         if (pr && C.isGem(c.t)) { g.globalAlpha = 0.4; g.drawImage(SP.gemFlash[c.t], X, Y - 1); g.globalAlpha = 1; }
         if (c.glintAt && now >= c.glintAt && now - c.glintAt < 280 && C.isGem(c.t)) { g.globalAlpha = 0.7 * (1 - (now - c.glintAt) / 280); g.drawImage(SP.gemFlash[c.t], X, Y); g.globalAlpha = 1; }
-      } else if (c.tr < S.reveal) {
+      } else if (c.tr < visTo) {
         g.drawImage(dimOf(c), X, Y);
         if (c.glintAt && now >= c.glintAt && now - c.glintAt < 400 && C.isGem(c.t)) { g.globalAlpha = 0.6 * (1 - (now - c.glintAt) / 400); g.drawImage(SP.gem[c.t], X, Y); g.globalAlpha = 1; }
       } else g.drawImage(SP.shadow[c.id % 3], X, Y);
@@ -572,7 +572,8 @@
     if (overlay) return;
     if (levelN === 1) tipOnce('l1', 'Tippe auf einen Edelstein: Die ganze <b>Ader</b> gleicher Farbe löst sich und fliegt in eine Lore. Ist eine Lore voll, fährt sie ab. Räum den Schacht leer!');
     else if (levelN === 2) tipOnce('l2', 'Jetzt gibt es <b>mehr Farben als Loren</b>. Eine Lore bleibt bei ihrer Farbe, bis sie voll ist. Schau also erst, wovon genug da ist.');
-    else if (levelN === 3) tipOnce('l3', 'Unten im Dunkeln liegt mehr, als die Laterne zeigt. Tipp: Mae lässt sich gern streicheln.');
+    else if (!save.seen.dusk) tipOnce('dusk', 'Unter dem Laternenschein liegen zwei Reihen im <b>Dämmerlicht</b>: Du siehst schon, was kommt, kannst es aber noch nicht abbauen. Plan damit voraus!');
+    else if (levelN >= 4) tipOnce('pet', 'Tipp: Mae lässt sich gern streicheln.');
   }
 
   /* ---------- Menüs ---------- */
@@ -625,7 +626,7 @@
       <li>Tippe eine <b>Ader</b> an: Alle verbundenen Steine einer Farbe fliegen in die Lore dieser Farbe.</li>
       <li>Eine Lore nimmt nur <b>eine Farbe</b>, bis sie voll ist. Dann fährt sie ab und kommt leer zurück.</li>
       <li>Ohne passende Lore landen Steine auf der <b>Ablage</b>. Passt eine Ader dort nicht mehr hin, kannst du sie nicht abbauen.</li>
-      <li>Die Laterne zeigt nur ein paar Reihen. Was darunter liegt, siehst du erst, wenn du tiefer kommst.</li>
+      <li>Die Laterne beleuchtet nur ein paar Reihen. Die zwei Reihen darunter siehst du schon im <b>Dämmerlicht</b>, abbauen kannst du sie erst, wenn du tiefer kommst.</li>
       <li><b>Fels</b> bricht, wenn du daneben abbaust. <b>Geoden</b> und <b>Truhen</b> tippst du einfach an.</li>
       <li>Geht kein Zug mehr, helfen Maes Pfote, das Katzenauge, Dynamit und die Goldlore. Tippe einen Helfer an, dann steht dort, was er macht.</li></ul></div><button class="btn" data-a="ok">Alles klar</button></div>`);
     on('[data-a=ok]', back || close);
