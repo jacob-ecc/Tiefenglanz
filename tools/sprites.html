@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#151226;color:#fff;font:12px sans-serif">
+<canvas id="c" width="1100" height="900" style="image-rendering:pixelated"></canvas>
+<pre id="log" style="color:#f88"></pre>
+<script>const W=console.warn;console.warn=function(m){document.getElementById('log').textContent+=m+'\n';W.apply(console,arguments)};window.onerror=function(m,s,l){document.getElementById('log').textContent+='ERR '+m+' @'+l+'\n'}</script>
+<script src="../js/gfx.js"></script>
+<script>
+const S=GFX.build();const c=document.getElementById('c'),x=c.getContext('2d');x.imageSmoothingEnabled=false;
+const Z=6;let px=8,py=8,rowH=0;
+function put(s,z){z=z||Z;if(px+s.width*z>1090){px=8;py+=rowH+8;rowH=0}x.drawImage(s,px,py,s.width*z,s.height*z);px+=s.width*z+8;rowH=Math.max(rowH,s.height*z)}
+function nl(){px=8;py+=rowH+8;rowH=0}
+S.gem.forEach(g=>put(g));nl();
+S.gemDim.forEach(g=>put(g,3));S.rock.forEach(g=>put(g));put(S.cracked);put(S.granite);put(S.geode);nl();
+S.shadow.forEach(g=>put(g));put(S.chest);put(S.cart);put(S.cartGold);nl();
+put(S.jacob);put(S.pick);put(S.pickDown);S.mae.forEach(g=>put(g));nl();
+Object.values(S.tool).forEach(g=>put(g));put(S.lantern);put(S.jewel);put(S.menu);put(S.heart);put(S.gift,4);put(S.glowWarm,2);nl();
+put(GFX.logo(),8);nl();
+for(let i=0;i<8;i++)put(GFX.picCanvas(i,256),5);nl();
+const t=GFX.cv(130,14),tx=t.getContext('2d');GFX.text(tx,'SCHACHT 12  TIEFE 23/40 M  3/6 x2 +!?',1,1,'#fff','#000');GFX.text(tx,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',1,8,'#ffd34d');put(t,6);
+</script>
